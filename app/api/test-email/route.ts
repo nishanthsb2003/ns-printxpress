@@ -1,39 +1,25 @@
-import nodemailer from 'nodemailer'
+import { Resend } from 'resend'
 import { NextResponse } from 'next/server'
 
+export const runtime = 'nodejs'
+
 export async function GET() {
-  const user = process.env.GMAIL_USER
-  const pass = process.env.GMAIL_APP_PASSWORD
-
-  console.log('GMAIL_USER:', user)
-  console.log('GMAIL_APP_PASSWORD length:', pass?.length)
-
-  if (!user || !pass) {
-    return NextResponse.json({ error: 'Gmail credentials missing', user, passLength: pass?.length })
+  if (!process.env.RESEND_API_KEY) {
+    return NextResponse.json({ error: 'RESEND_API_KEY not set' }, { status: 500 })
   }
 
-  try {
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user, pass },
-    })
+  const resend = new Resend(process.env.RESEND_API_KEY)
 
-    await transporter.verify()
-    console.log('Gmail SMTP verified OK')
+  const { data, error } = await resend.emails.send({
+    from: 'NS PrintXpress <onboarding@resend.dev>',
+    to: ['nsprintxpress@gmail.com'],
+    subject: '✅ NS PrintXpress Email Test',
+    html: '<h2>✅ Email is working!</h2><p>NS PrintXpress email is configured correctly on Vercel.</p>',
+  })
 
-    const info = await transporter.sendMail({
-      from: `"NS PrintXpress Test" <${user}>`,
-      to: user, // send to self as test
-      subject: '✅ NS PrintXpress Email Test',
-      text: 'Gmail SMTP is working correctly!',
-      html: '<h2>✅ Gmail SMTP is working!</h2><p>NS PrintXpress email is configured correctly.</p>',
-    })
-
-    console.log('Email sent:', info.messageId)
-    return NextResponse.json({ success: true, messageId: info.messageId, to: user })
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err)
-    console.error('Gmail error:', msg)
-    return NextResponse.json({ error: msg }, { status: 500 })
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 })
   }
+
+  return NextResponse.json({ success: true, id: data?.id })
 }
